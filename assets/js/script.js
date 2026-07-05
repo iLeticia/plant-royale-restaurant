@@ -89,58 +89,250 @@ const heroSliderItems = document.querySelectorAll("[data-hero-slider-item]");
 const heroSliderPrevBtn = document.querySelector("[data-prev-btn]");
 const heroSliderNextBtn = document.querySelector("[data-next-btn]");
 
-let currentSlidePos = 0;
-let lastActiveSliderItem = heroSliderItems[0];
+// só roda o slider nas páginas que realmente tem a seção #home (o hero)
+if (heroSlider && heroSliderItems.length && heroSliderPrevBtn && heroSliderNextBtn) {
 
-const updateSliderPos = function () {
-  lastActiveSliderItem.classList.remove("active");
-  heroSliderItems[currentSlidePos].classList.add("active");
-  lastActiveSliderItem = heroSliderItems[currentSlidePos];
-}
+  let currentSlidePos = 0;
+  let lastActiveSliderItem = heroSliderItems[0];
 
-const slideNext = function () {
-  if (currentSlidePos >= heroSliderItems.length - 1) {
-    currentSlidePos = 0;
-  } else {
-    currentSlidePos++;
+  const updateSliderPos = function () {
+    lastActiveSliderItem.classList.remove("active");
+    heroSliderItems[currentSlidePos].classList.add("active");
+    lastActiveSliderItem = heroSliderItems[currentSlidePos];
   }
 
-  updateSliderPos();
-}
+  const slideNext = function () {
+    if (currentSlidePos >= heroSliderItems.length - 1) {
+      currentSlidePos = 0;
+    } else {
+      currentSlidePos++;
+    }
 
-heroSliderNextBtn.addEventListener("click", slideNext);
-
-const slidePrev = function () {
-  if (currentSlidePos <= 0) {
-    currentSlidePos = heroSliderItems.length - 1;
-  } else {
-    currentSlidePos--;
+    updateSliderPos();
   }
 
-  updateSliderPos();
+  heroSliderNextBtn.addEventListener("click", slideNext);
+
+  const slidePrev = function () {
+    if (currentSlidePos <= 0) {
+      currentSlidePos = heroSliderItems.length - 1;
+    } else {
+      currentSlidePos--;
+    }
+
+    updateSliderPos();
+  }
+
+  heroSliderPrevBtn.addEventListener("click", slidePrev);
+
+  /**
+   * auto slide
+   */
+
+  let autoSlideInterval;
+
+  const autoSlide = function () {
+    autoSlideInterval = setInterval(function () {
+      slideNext();
+    }, 7000);
+  }
+
+  addEventOnElements([heroSliderNextBtn, heroSliderPrevBtn], "mouseover", function () {
+    clearInterval(autoSlideInterval);
+  });
+
+  addEventOnElements([heroSliderNextBtn, heroSliderPrevBtn], "mouseout", autoSlide);
+
+  window.addEventListener("load", autoSlide);
 }
 
-heroSliderPrevBtn.addEventListener("click", slidePrev);
+
 
 /**
- * auto slide
+ * FORM VALIDATION - Reserva / Contato
+ *
+ * Valida os campos no lado do cliente (sem recarregar a página) antes
+ * de "enviar" o formulário. Como o projeto não tem back-end, aqui
+ * apenas simulamos o envio mostrando uma mensagem de sucesso.
  */
 
-let autoSlideInterval;
+const reservationForm = document.querySelector("[data-reservation-form]");
 
-const autoSlide = function () {
-  autoSlideInterval = setInterval(function () {
-    slideNext();
-  }, 7000);
+if (reservationForm) {
+
+  const showFieldError = function (fieldName, message) {
+    const errorEl = reservationForm.querySelector(`[data-error-for="${fieldName}"]`);
+    const fieldEl = reservationForm.querySelector(`[name="${fieldName}"]`);
+
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.classList.add("show");
+    }
+    if (fieldEl) {
+      fieldEl.classList.add("is-invalid");
+    }
+  }
+
+  const clearFieldError = function (fieldName) {
+    const errorEl = reservationForm.querySelector(`[data-error-for="${fieldName}"]`);
+    const fieldEl = reservationForm.querySelector(`[name="${fieldName}"]`);
+
+    if (errorEl) {
+      errorEl.textContent = "";
+      errorEl.classList.remove("show");
+    }
+    if (fieldEl) {
+      fieldEl.classList.remove("is-invalid");
+    }
+  }
+
+  const phonePattern = /^[0-9\s()+-]{8,20}$/;
+
+  const validateReservationForm = function () {
+    let isValid = true;
+
+    const name = reservationForm.querySelector('[name="name"]');
+    const phone = reservationForm.querySelector('[name="phone"]');
+    const person = reservationForm.querySelector('[name="person"]');
+    const date = reservationForm.querySelector('[name="reservation-date"]');
+    const time = reservationForm.querySelector('[name="time"]');
+
+    // nome: obrigatório, mínimo 3 caracteres
+    if (!name.value.trim()) {
+      showFieldError("name", "Por favor, informe seu nome.");
+      isValid = false;
+    } else if (name.value.trim().length < 3) {
+      showFieldError("name", "O nome deve ter pelo menos 3 caracteres.");
+      isValid = false;
+    } else {
+      clearFieldError("name");
+    }
+
+    // telefone: obrigatório, formato válido
+    if (!phone.value.trim()) {
+      showFieldError("phone", "Por favor, informe um telefone.");
+      isValid = false;
+    } else if (!phonePattern.test(phone.value.trim())) {
+      showFieldError("phone", "Informe um telefone válido (apenas números, espaços, ( ) + -).");
+      isValid = false;
+    } else {
+      clearFieldError("phone");
+    }
+
+    // número de pessoas: obrigatório
+    if (!person.value) {
+      showFieldError("person", "Selecione o número de pessoas.");
+      isValid = false;
+    } else {
+      clearFieldError("person");
+    }
+
+    // data: obrigatória e não pode ser no passado
+    if (!date.value) {
+      showFieldError("reservation-date", "Selecione uma data.");
+      isValid = false;
+    } else {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const selectedDate = new Date(date.value + "T00:00:00");
+
+      if (selectedDate < today) {
+        showFieldError("reservation-date", "A data não pode ser no passado.");
+        isValid = false;
+      } else {
+        clearFieldError("reservation-date");
+      }
+    }
+
+    // horário: obrigatório
+    if (!time.value) {
+      showFieldError("time", "Selecione um horário.");
+      isValid = false;
+    } else {
+      clearFieldError("time");
+    }
+
+    return isValid;
+  }
+
+  reservationForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    const successMsg = reservationForm.querySelector("[data-form-success]");
+
+    if (validateReservationForm()) {
+      successMsg.classList.add("show");
+      reservationForm.reset();
+
+      window.setTimeout(function () {
+        successMsg.classList.remove("show");
+      }, 6000);
+    } else if (successMsg) {
+      successMsg.classList.remove("show");
+    }
+  });
+
+  // remove o erro assim que a pessoa começa a corrigir o campo
+  addEventOnElements(
+    reservationForm.querySelectorAll(".input-field"),
+    "input",
+    function (event) {
+      clearFieldError(event.target.name);
+    }
+  );
 }
 
-addEventOnElements([heroSliderNextBtn, heroSliderPrevBtn], "mouseover", function () {
-  clearInterval(autoSlideInterval);
+
+
+/**
+ * FORM VALIDATION - Newsletter (rodapé)
+ */
+
+const newsletterForms = document.querySelectorAll("[data-newsletter-form]");
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+addEventOnElements(newsletterForms, "submit", function (event) {
+  event.preventDefault();
+
+  const form = event.target;
+  const emailField = form.querySelector('[name="email_address"]');
+  const errorEl = form.parentElement.querySelector('[data-error-for="newsletter-email"]') || form.querySelector('[data-error-for="newsletter-email"]');
+
+  const showError = function (message) {
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.classList.add("show");
+    }
+    emailField.classList.add("is-invalid");
+  }
+
+  const clearError = function () {
+    if (errorEl) {
+      errorEl.textContent = "";
+      errorEl.classList.remove("show");
+    }
+    emailField.classList.remove("is-invalid");
+  }
+
+  if (!emailField.value.trim()) {
+    showError("Informe seu email.");
+    return;
+  }
+
+  if (!emailPattern.test(emailField.value.trim())) {
+    showError("Informe um email válido.");
+    return;
+  }
+
+  clearError();
+  emailField.value = "";
+  emailField.placeholder = "Inscrito com sucesso!";
+
+  window.setTimeout(function () {
+    emailField.placeholder = "Seu email";
+  }, 4000);
 });
-
-addEventOnElements([heroSliderNextBtn, heroSliderPrevBtn], "mouseout", autoSlide);
-
-window.addEventListener("load", autoSlide);
 
 
 
